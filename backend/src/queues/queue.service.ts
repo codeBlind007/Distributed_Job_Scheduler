@@ -45,9 +45,15 @@ const scheduleJob = async (job: Job, clerkId: string) => {
     const delayed = await queue.getDelayed();
     console.log("Delayed: ", delayed);
 
-  } catch (error) {
-    console.error(error);
-    throw new AppError("Failed to schedule job", 500);
+  } catch (error: any) {
+    console.error("Queue scheduling error:", error);
+    if (error instanceof AppError) {
+      throw error;
+    }
+    throw new AppError(
+      `Failed to schedule job in queue: ${error?.message || error}`,
+      500
+    );
   }
 };
 

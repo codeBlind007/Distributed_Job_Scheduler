@@ -1,29 +1,72 @@
+import { clerkClient } from "@clerk/express";
 import { AppError } from "../../utils/AppError";
 import { prisma } from "../../utils/prisma";
 import { JobUserBody } from "../../types/jobTypes";
 import { getQueueName } from "./jobs.utils";
 import queueService from "../../queues/queue.service";
 
+async function ensureUserExists(clerkId: string) {
+  let user = await prisma.user.findUnique({
+    where: { clerkId },
+  });
+
+  if (!user) {
+    try {
+      const clerkUser = await clerkClient.users.getUser(clerkId);
+      const email =
+        clerkUser.emailAddresses.find(
+          (e) => e.id === clerkUser.primaryEmailAddressId
+        )?.emailAddress ||
+        clerkUser.emailAddresses[0]?.emailAddress ||
+        `${clerkId}@clerk.user`;
+
+      user = await prisma.user.create({
+        data: {
+          clerkId: clerkUser.id,
+          email,
+          firstName: clerkUser.firstName || null,
+          lastName: clerkUser.lastName || null,
+          imageUrl: clerkUser.imageUrl || null,
+        },
+      });
+    } catch (error) {
+      console.warn(
+        "Could not fetch user profile from Clerk API, creating fallback user record:",
+        error
+      );
+      user = await prisma.user.create({
+        data: {
+          clerkId,
+          email: `${clerkId}@clerk.user`,
+        },
+      });
+    }
+  }
+
+  return user;
+}
+
 const createJob = async (jobData: JobUserBody, clerkId: string) => {
-  console.log("service: createJob");
+  console.log("service: createJob for clerkId:", clerkId);
   try {
+    const user = await ensureUserExists(clerkId);
+
     const job = await prisma.job.create({
       data: {
         ...jobData,
         queueName: getQueueName(jobData.type),
-        createdBy: {
-          connect: {
-            clerkId: clerkId,
-          },
-        },
+        createdById: user.id,
       },
     });
 
     await queueService.scheduleJob(job, clerkId);
     return job;
-  } catch (error) {
-    console.error(error);
-    throw new AppError("Failed to create job", 500);
+  } catch (error: any) {
+    console.error("Error in jobsService.createJob:", error);
+    if (error instanceof AppError) {
+      throw error;
+    }
+    throw new AppError(error?.message || "Failed to create job", 500);
   }
 };
 
