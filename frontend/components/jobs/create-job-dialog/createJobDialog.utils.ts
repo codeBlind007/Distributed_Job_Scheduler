@@ -6,6 +6,15 @@ export function buildCreateJobInput({
   payload,
   step3,
 }: CreateJobDialogDraft): CreateJobInput {
+  let scheduledAt: string | undefined = undefined;
+
+  if (step3.scheduleType === "scheduled" && step3.scheduledAt) {
+    const parsedDate = new Date(step3.scheduledAt);
+    if (!isNaN(parsedDate.getTime())) {
+      scheduledAt = parsedDate.toISOString();
+    }
+  }
+
   return {
     name: step1.name,
     description: step1.description,
@@ -16,8 +25,7 @@ export function buildCreateJobInput({
     retryDelaySeconds: step3.retryDelaySeconds,
     isRecurring: false,
     cronExpression: undefined,
-    scheduledAt:
-      step3.scheduleType === "scheduled" ? step3.scheduledAt : undefined,
+    scheduledAt,
   };
 }
 

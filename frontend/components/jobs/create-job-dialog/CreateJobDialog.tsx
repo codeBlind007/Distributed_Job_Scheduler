@@ -99,7 +99,15 @@ export function CreateJobDialog({ open, onClose }: CreateJobDialogProps) {
       if (valid) payload = emailForm.getValues() as Record<string, unknown>;
     } else if (selectedType === "WEBHOOK") {
       valid = await webhookForm.trigger();
-      if (valid) payload = webhookForm.getValues() as Record<string, unknown>;
+      if (valid) {
+        const values = webhookForm.getValues();
+        if (values.method === "GET" || values.method === "DELETE") {
+          const { body, ...rest } = values;
+          payload = rest as Record<string, unknown>;
+        } else {
+          payload = values as Record<string, unknown>;
+        }
+      }
     } else {
       valid = await reminderForm.trigger();
       if (valid) payload = reminderForm.getValues() as Record<string, unknown>;

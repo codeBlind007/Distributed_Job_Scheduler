@@ -104,6 +104,9 @@ function EmailPayloadForm({ form }: { form: UseFormReturn<EmailData> }) {
 }
 
 function WebhookPayloadForm({ form }: { form: UseFormReturn<WebhookData> }) {
+  const method = form.watch("method");
+  const showBody = method !== "GET" && method !== "DELETE";
+
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-4 gap-3">
@@ -128,14 +131,16 @@ function WebhookPayloadForm({ form }: { form: UseFormReturn<WebhookData> }) {
           />
         </Field>
       </div>
-      <Field label="Request body (JSON)">
-        <textarea
-          {...form.register("body")}
-          rows={4}
-          placeholder='{"key": "value"}'
-          className="input-field font-mono text-xs resize-none"
-        />
-      </Field>
+      {showBody && (
+        <Field label="Request body (JSON)">
+          <textarea
+            {...form.register("body")}
+            rows={4}
+            placeholder='{"key": "value"}'
+            className="input-field font-mono text-xs resize-none"
+          />
+        </Field>
+      )}
     </div>
   );
 }
